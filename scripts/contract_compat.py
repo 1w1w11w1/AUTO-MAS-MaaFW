@@ -28,6 +28,7 @@ MFW 服务化实施方案 §2.2、§8、§11 D3 定的兼容规则：请求新�
    不许变成必填；字段注解变了记警告（真改了类型由第 2 条的取样校验抓）。
 4. 覆盖：共用库的 ``ADAPTER_REQUIRES``、``PROJECT_PEEK_OPS``、``SHELL_IMPORT_OPS`` 里每个操作至少有一份
    取样；缺了说明共用库加了新调用而本脚本没跟上，要补取样。
+5. 尚未切换调用方的项目副本服务也校验请求样例。基线未登记该操作时只校验当前契约。
 
 属主服务 ``maafw.owner.<专项>.v1.*`` 的请求由项目更新拼、专项共用库提供，没有 ``contract.py``，不在这里核。
 
@@ -258,6 +259,7 @@ class Sample:
     name: str
     label: str
     request: Any
+    provider_only: bool = False
 
 
 class _Recorder:
@@ -910,6 +912,29 @@ def build_samples(root: Path) -> tuple[list[Sample], list[str], set[str]]:
     for name, request in recorder.calls:
         add(name, "实际发出", request)
 
+    samples.extend(
+        [
+            Sample(f"{P}.list_embedded_sources", "新建托管", {}, provider_only=True),
+            Sample(
+                f"{P}.list_embedded_sources",
+                "排除当前托管",
+                {"script_id": "x"},
+                provider_only=True,
+            ),
+            Sample(
+                f"{P}.clone_embedded",
+                "复用项目",
+                {"script_id": "x", "source_script_id": "y"},
+                provider_only=True,
+            ),
+            Sample(
+                f"{P}.reimport",
+                "导入项目",
+                {"script_id": "x", "source_path": "C:/project"},
+                provider_only=True,
+            ),
+        ]
+    )
     wanted = set(s.ADAPTER_REQUIRES) | set(s.PROJECT_PEEK_OPS) | set(s.SHELL_IMPORT_OPS)
     return samples, problems, wanted
 
@@ -964,11 +989,13 @@ def check_samples(
             ok = False
             report.failures.append(f"{where}：键 {path} 当前契约不认（拼写错误？）")
         base_contract = base[key]
-        if base_contract.models is None:
+        base_model = (base_contract.models or {}).get(sample.name)
+        if base_contract.models is None or (
+            sample.provider_only and base_model is None
+        ):
             if ok:
                 report.passed[key] = report.passed.get(key, 0) + 1
             continue
-        base_model = base_contract.models.get(sample.name)
         report.compared[key] = report.compared.get(key, 0) + 1
         if base_model is None:
             ok = False

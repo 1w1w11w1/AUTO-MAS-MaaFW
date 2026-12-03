@@ -2,7 +2,7 @@
 #   Copyright © 2025-2026 AUTO-MAS Team
 #   SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""项目（``maafw.project.v1.*``，33 个）与项目更新（``maafw.project_update.v1.*``，13 个）服务的请求契约。
+"""项目（``maafw.project.v1.*``，36 个）与项目更新（``maafw.project_update.v1.*``，13 个）服务的请求契约。
 
 口径见 MFW 服务化实施方案 §2.2、§3.3（细节照同目录 ``契约-maafw_project_update.md``）：
 
@@ -79,6 +79,20 @@ class ScriptRequest(_Request):
     """``managed_find`` / ``project_peek`` / ``run_reserve``：只带托管 id。"""
 
     script_id: str
+
+
+class EmbeddedSourcesRequest(_Request):
+    script_id: str | None = None
+
+
+class EmbeddedCloneRequest(_Request):
+    script_id: str = Field(min_length=1)
+    source_script_id: str = Field(min_length=1)
+
+
+class EmbeddedReimportRequest(_Request):
+    script_id: str = Field(min_length=1)
+    source_path: str = Field(min_length=1)
 
 
 class ProjectContextRequest(_Request):
@@ -216,6 +230,9 @@ REQUEST_MODELS: dict[str, type[_Request]] = {
     f"{PROJECT}.owner_register": OwnerRegisterRequest,
     f"{PROJECT}.owner_unregister": OwnerUnregisterRequest,
     f"{PROJECT}.managed_find": ScriptRequest,
+    f"{PROJECT}.list_embedded_sources": EmbeddedSourcesRequest,
+    f"{PROJECT}.clone_embedded": EmbeddedCloneRequest,
+    f"{PROJECT}.reimport": EmbeddedReimportRequest,
     f"{PROJECT}.project_context": ProjectContextRequest,
     f"{PROJECT}.project_peek": ScriptRequest,
     f"{PROJECT}.run_reserve": ScriptRequest,

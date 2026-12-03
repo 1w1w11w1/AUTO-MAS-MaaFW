@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - 为插件市场提供随发行包分发的图标。
+- 登记 `maafw.project.v1.list_embedded_sources`、`clone_embedded` 和 `reimport` 服务，复用现有的项目候选、复用及导入逻辑。复用和导入失败时保留原有原因，原 HTTP 端点继续提供相同响应。
 
 ## [0.3.2] - 2026-11-26
 
