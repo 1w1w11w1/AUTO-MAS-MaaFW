@@ -24,11 +24,14 @@ import asyncio
 import secrets
 import time
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from maafw_interface.service_calls import HandleTable, ServiceJob, exception_result
 
 from .. import contract
+
+if TYPE_CHECKING:
+    from ..api.common import MaaFWApiReply
 
 #: 提供方被重载 / 停用后旧句柄的固定话（实施方案 §1 第 12 条）。
 UNKNOWN_HANDLE_MESSAGE = "MFW 项目插件已重新加载或停用，本次项目操作的结果拿不到了"
@@ -67,6 +70,18 @@ def _logger() -> Any:
 
 def _failure(code: str, message: str, **detail: Any) -> dict[str, Any]:
     return {"ok": False, "code": code, "message": message, "detail": detail}
+
+
+def _embedded_status_result(reply: MaaFWApiReply, failure_code: str) -> dict[str, Any]:
+    if reply.code != 200:
+        return _failure(
+            failure_code, reply.message or "MFW 项目操作失败", http_code=reply.code
+        )
+    return {
+        "ok": True,
+        "message": reply.message,
+        "data": reply.data.model_dump(mode="json", by_alias=True),
+    }
 
 
 def _skipped(reason: str, message: str) -> dict[str, Any]:
@@ -348,6 +363,42 @@ class ProjectServices:
     # ------------------------------------------------------------------
     # 短操作
     # ------------------------------------------------------------------
+
+    async def project_list_embedded_sources(
+        self, request: Any = None
+    ) -> dict[str, Any]:
+        parsed, failure = self._parse(
+            f"{contract.PROJECT}.list_embedded_sources", request
+        )
+        if failure is not None:
+            return failure
+        from ..api.embedded import list_embedded_sources
+
+        reply = await list_embedded_sources(parsed.script_id)
+        return {
+            "ok": True,
+            "data": [
+                item.model_dump(mode="json", by_alias=True) for item in reply.data
+            ],
+        }
+
+    async def project_clone_embedded(self, request: Any = None) -> dict[str, Any]:
+        parsed, failure = self._parse(f"{contract.PROJECT}.clone_embedded", request)
+        if failure is not None:
+            return failure
+        from ..api.embedded import clone_embedded
+
+        reply = await clone_embedded(parsed.script_id, parsed.source_script_id)
+        return _embedded_status_result(reply, "clone_failed")
+
+    async def project_reimport(self, request: Any = None) -> dict[str, Any]:
+        parsed, failure = self._parse(f"{contract.PROJECT}.reimport", request)
+        if failure is not None:
+            return failure
+        from ..api.embedded import reimport_embedded
+
+        reply = await reimport_embedded(parsed.script_id, parsed.source_path)
+        return _embedded_status_result(reply, "import_failed")
 
     async def project_managed_find(self, request: Any = None) -> dict[str, Any]:
         parsed, failure = self._parse(f"{contract.PROJECT}.managed_find", request)
